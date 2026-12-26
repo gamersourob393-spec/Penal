@@ -1,0 +1,265 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // Global default-deny safety net
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // --- GLOBAL HARDENED HELPERS ---
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isOwner(userId) {
+      return isSignedIn() && request.auth.uid == userId;
+    }
+
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isAdmin() {
+      return isSignedIn() && (
+        ('email' in request.auth.token && request.auth.token.email == 'gamersourob393@gmail.com' && request.auth.token.email_verified == true) ||
+        exists(/databases/$(database)/documents/admins/$(request.auth.uid))
+      );
+    }
+
+    function isHttpsUrl(url) {
+      return url is string && url.size() >= 10 && url.size() <= 300 && url.matches('^https://.*');
+    }
+
+    // --- ENTITY VALIDATION HELPERS ---
+    function isValidUserProfile(data) {
+      return data.userId is string && data.userId == request.auth.uid &&
+             data.displayName is string && data.displayName.size() >= 1 && data.displayName.size() <= 60 &&
+             (!('email' in data) || data.email == null || (data.email is string && data.email.size() <= 120)) &&
+             (!('bio' in data) || data.bio == null || (data.bio is string && data.bio.size() <= 240)) &&
+             (!('avatarKey' in data) || data.avatarKey == null || (data.avatarKey is string && data.avatarKey.size() <= 40)) &&
+             data.createdAt is timestamp && data.createdAt <= request.time &&
+             data.updatedAt is timestamp && data.updatedAt <= request.time;
+    }
+
+    function isValidFavorite(data, gameId) {
+      return data.gameId is string && data.gameId == gameId && isValidId(data.gameId) &&
+             data.title is string && data.title.size() >= 1 && data.title.size() <= 80 &&
+             data.categoryId is string && data.categoryId.size() >= 1 && data.categoryId.size() <= 64 &&
+             data.artworkKey is string && data.artworkKey.size() >= 1 && data.artworkKey.size() <= 64 &&
+             data.createdAt is timestamp && data.createdAt <= request.time;
+    }
+
+    function isValidReadReceipt(data, announcementId) {
+      return data.announcementId is string && data.announcementId == announcementId && isValidId(data.announcementId) &&
+             data.readAt is timestamp && data.readAt <= request.time;
+    }
+
+    function isValidGame(data) {
+      return data.title is string && data.title.size() >= 2 && data.title.size() <= 80 &&
+             data.developer is string && data.developer.size() >= 2 && data.developer.size() <= 80 &&
+             data.categoryId is string && isValidId(data.categoryId) &&
+             data.categoryName is string && data.categoryName.size() >= 1 && data.categoryName.size() <= 40 &&
+             data.platform in ['ANDROID', 'CROSS_PLATFORM'] &&
+             data.status in ['LIVE', 'UPDATED', 'FEATURED', 'COMING_SOON'] &&
+             data.featuredBadge in ['HOT', 'NEW', 'TOP', 'NONE'] &&
+             data.rating is number && data.rating >= 0 && data.rating <= 5 &&
+             data.downloadsLabel is string && data.downloadsLabel.size() >= 1 && data.downloadsLabel.size() <= 32 &&
+             data.summary is string && data.summary.size() >= 4 && data.summary.size() <= 600 &&
+             data.highlights is list && data.highlights.size() <= 8 && (data.highlights.size() == 0 || (data.highlights[0] is string && data.highlights[0].size() <= 140)) &&
+             isHttpsUrl(data.officialUrl) &&
+             data.artworkKey is string && data.artworkKey.size() >= 1 && data.artworkKey.size() <= 64 &&
+             data.accentIndex is int && data.accentIndex >= 0 && data.accentIndex <= 5 &&
+             data.screenshotKeys is list && data.screenshotKeys.size() <= 6 && (data.screenshotKeys.size() == 0 || (data.screenshotKeys[0] is string && data.screenshotKeys[0].size() <= 64)) &&
+             data.visibility in ['PUBLIC', 'DRAFT'] &&
+             data.createdBy is string && data.createdBy.size() >= 1 && data.createdBy.size() <= 128 &&
+             data.createdAt is timestamp && data.createdAt <= request.time &&
+             data.updatedAt is timestamp && data.updatedAt <= request.time;
+    }
+
+    function isValidCategory(data) {
+      return data.name is string && data.name.size() >= 1 && data.name.size() <= 40 &&
+             data.accentKey is string && data.accentKey.size() >= 1 && data.accentKey.size() <= 32 &&
+             data.sortOrder is int && data.sortOrder >= 0 && data.sortOrder <= 1000 &&
+             data.visibility in ['PUBLIC', 'HIDDEN'] &&
+             data.createdAt is timestamp && data.createdAt <= request.time &&
+             data.updatedAt is timestamp && data.updatedAt <= request.time;
+    }
+
+    function isValidBanner(data) {
+      return data.title is string && data.title.size() >= 2 && data.title.size() <= 80 &&
+             data.subtitle is string && data.subtitle.size() >= 2 && data.subtitle.size() <= 140 &&
+             data.badgeText is string && data.badgeText.size() >= 1 && data.badgeText.size() <= 24 &&
+             data.ctaLabel is string && data.ctaLabel.size() >= 1 && data.ctaLabel.size() <= 24 &&
+             data.artworkKey is string && data.artworkKey.size() >= 1 && data.artworkKey.size() <= 64 &&
+             (!('targetGameId' in data) || data.targetGameId == null || (data.targetGameId is string && data.targetGameId.size() <= 128)) &&
+             (!('targetUrl' in data) || data.targetUrl == null || data.targetUrl == '' || isHttpsUrl(data.targetUrl)) &&
+             data.sortOrder is int && data.sortOrder >= 0 && data.sortOrder <= 100 &&
+             data.visibility in ['PUBLIC', 'HIDDEN'] &&
+             data.createdAt is timestamp && data.createdAt <= request.time &&
+             data.updatedAt is timestamp && data.updatedAt <= request.time;
+    }
+
+    function isValidAnnouncement(data) {
+      return data.title is string && data.title.size() >= 2 && data.title.size() <= 80 &&
+             data.body is string && data.body.size() >= 2 && data.body.size() <= 400 &&
+             data.tag in ['UPDATE', 'EVENT', 'NEW_GAME', 'INFO'] &&
+             data.visibility in ['PUBLIC', 'HIDDEN'] &&
+             data.createdAt is timestamp && data.createdAt <= request.time &&
+             data.updatedAt is timestamp && data.updatedAt <= request.time;
+    }
+
+    // --- COLLECTION RULES ---
+
+    // Trusted admin allowlist (console/server-managed only)
+    match /admins/{adminUid} {
+      allow get: if isSignedIn() && request.auth.uid == adminUid;
+      allow list, create, update, delete: if false;
+    }
+
+    // User Profiles (strict PII isolation)
+    match /users/{userId} {
+      allow get: if (isOwner(userId) || isAdmin()) && isValidId(userId);
+      allow list: if isAdmin();
+
+      allow create: if isOwner(userId) &&
+                       isValidId(userId) &&
+                       isValidUserProfile(incoming()) &&
+                       incoming().keys().hasAll(['userId', 'displayName', 'createdAt', 'updatedAt']) &&
+                       incoming().keys().hasOnly(['userId', 'displayName', 'email', 'bio', 'avatarKey', 'createdAt', 'updatedAt']);
+
+      allow update: if isOwner(userId) &&
+                       isValidId(userId) &&
+                       isValidUserProfile(incoming()) &&
+                       incoming().userId == existing().userId &&
+                       incoming().createdAt == existing().createdAt &&
+                       incoming().diff(existing()).affectedKeys().hasOnly(['displayName', 'email', 'bio', 'avatarKey', 'updatedAt']);
+
+      allow delete: if isOwner(userId) && isValidId(userId);
+
+      // Per-user Favorites subcollection
+      match /favorites/{gameId} {
+        allow get: if isOwner(userId) && isValidId(gameId);
+        allow list: if isOwner(userId);
+        allow create: if isOwner(userId) &&
+                         isValidId(gameId) &&
+                         isValidFavorite(incoming(), gameId) &&
+                         incoming().keys().hasAll(['gameId', 'title', 'categoryId', 'artworkKey', 'createdAt']) &&
+                         incoming().keys().hasOnly(['gameId', 'title', 'categoryId', 'artworkKey', 'createdAt']);
+        allow delete: if isOwner(userId) && isValidId(gameId);
+        allow update: if false;
+      }
+
+      // Per-user read notification markers
+      match /readNotifications/{announcementId} {
+        allow get: if isOwner(userId) && isValidId(announcementId);
+        allow list: if isOwner(userId);
+        allow create: if isOwner(userId) &&
+                         isValidId(announcementId) &&
+                         isValidReadReceipt(incoming(), announcementId) &&
+                         incoming().keys().hasAll(['announcementId', 'readAt']) &&
+                         incoming().keys().hasOnly(['announcementId', 'readAt']);
+        allow delete: if isOwner(userId) && isValidId(announcementId);
+        allow update: if false;
+      }
+    }
+
+    // Games catalog (PUBLIC listings visible to signed-in users; full CRUD restricted to admins)
+    match /games/{gameId} {
+      allow get: if isSignedIn() && isValidId(gameId) && (existing().visibility == 'PUBLIC' || isAdmin());
+      allow list: if isSignedIn() && (resource.data.visibility == 'PUBLIC' || isAdmin());
+
+      allow create: if isSignedIn() &&
+                       isValidId(gameId) &&
+                       isValidGame(incoming()) &&
+                       incoming().createdBy == request.auth.uid &&
+                       incoming().keys().hasAll(['title', 'developer', 'categoryId', 'categoryName', 'platform', 'status', 'featuredBadge', 'rating', 'downloadsLabel', 'summary', 'highlights', 'officialUrl', 'artworkKey', 'accentIndex', 'screenshotKeys', 'visibility', 'createdBy', 'createdAt', 'updatedAt']) &&
+                       incoming().keys().hasOnly(['title', 'developer', 'categoryId', 'categoryName', 'platform', 'status', 'featuredBadge', 'rating', 'downloadsLabel', 'summary', 'highlights', 'officialUrl', 'artworkKey', 'accentIndex', 'screenshotKeys', 'visibility', 'createdBy', 'createdAt', 'updatedAt']) &&
+                       isAdmin();
+
+      allow update: if isSignedIn() &&
+                       isValidId(gameId) &&
+                       isValidGame(incoming()) &&
+                       incoming().createdBy == existing().createdBy &&
+                       incoming().createdAt == existing().createdAt &&
+                       incoming().diff(existing()).affectedKeys().hasOnly(['title', 'developer', 'categoryId', 'categoryName', 'platform', 'status', 'featuredBadge', 'rating', 'downloadsLabel', 'summary', 'highlights', 'officialUrl', 'artworkKey', 'accentIndex', 'screenshotKeys', 'visibility', 'updatedAt']) &&
+                       isAdmin();
+
+      allow delete: if isSignedIn() && isValidId(gameId) && isAdmin();
+    }
+
+    // Categories
+    match /categories/{categoryId} {
+      allow get: if isSignedIn() && isValidId(categoryId) && (existing().visibility == 'PUBLIC' || isAdmin());
+      allow list: if isSignedIn() && (resource.data.visibility == 'PUBLIC' || isAdmin());
+
+      allow create: if isSignedIn() &&
+                       isValidId(categoryId) &&
+                       isValidCategory(incoming()) &&
+                       incoming().keys().hasAll(['name', 'accentKey', 'sortOrder', 'visibility', 'createdAt', 'updatedAt']) &&
+                       incoming().keys().hasOnly(['name', 'accentKey', 'sortOrder', 'visibility', 'createdAt', 'updatedAt']) &&
+                       isAdmin();
+
+      allow update: if isSignedIn() &&
+                       isValidId(categoryId) &&
+                       isValidCategory(incoming()) &&
+                       incoming().createdAt == existing().createdAt &&
+                       incoming().diff(existing()).affectedKeys().hasOnly(['name', 'accentKey', 'sortOrder', 'visibility', 'updatedAt']) &&
+                       isAdmin();
+
+      allow delete: if isSignedIn() && isValidId(categoryId) && isAdmin();
+    }
+
+    // Promotional Banners
+    match /banners/{bannerId} {
+      allow get: if isSignedIn() && isValidId(bannerId) && (existing().visibility == 'PUBLIC' || isAdmin());
+      allow list: if isSignedIn() && (resource.data.visibility == 'PUBLIC' || isAdmin());
+
+      allow create: if isSignedIn() &&
+                       isValidId(bannerId) &&
+                       isValidBanner(incoming()) &&
+                       incoming().keys().hasAll(['title', 'subtitle', 'badgeText', 'ctaLabel', 'artworkKey', 'sortOrder', 'visibility', 'createdAt', 'updatedAt']) &&
+                       incoming().keys().hasOnly(['title', 'subtitle', 'badgeText', 'ctaLabel', 'artworkKey', 'targetGameId', 'targetUrl', 'sortOrder', 'visibility', 'createdAt', 'updatedAt']) &&
+                       isAdmin();
+
+      allow update: if isSignedIn() &&
+                       isValidId(bannerId) &&
+                       isValidBanner(incoming()) &&
+                       incoming().createdAt == existing().createdAt &&
+                       incoming().diff(existing()).affectedKeys().hasOnly(['title', 'subtitle', 'badgeText', 'ctaLabel', 'artworkKey', 'targetGameId', 'targetUrl', 'sortOrder', 'visibility', 'updatedAt']) &&
+                       isAdmin();
+
+      allow delete: if isSignedIn() && isValidId(bannerId) && isAdmin();
+    }
+
+    // Announcements / Notifications
+    match /announcements/{announcementId} {
+      allow get: if isSignedIn() && isValidId(announcementId) && (existing().visibility == 'PUBLIC' || isAdmin());
+      allow list: if isSignedIn() && (resource.data.visibility == 'PUBLIC' || isAdmin());
+
+      allow create: if isSignedIn() &&
+                       isValidId(announcementId) &&
+                       isValidAnnouncement(incoming()) &&
+                       incoming().keys().hasAll(['title', 'body', 'tag', 'visibility', 'createdAt', 'updatedAt']) &&
+                       incoming().keys().hasOnly(['title', 'body', 'tag', 'visibility', 'createdAt', 'updatedAt']) &&
+                       isAdmin();
+
+      allow update: if isSignedIn() &&
+                       isValidId(announcementId) &&
+                       isValidAnnouncement(incoming()) &&
+                       incoming().createdAt == existing().createdAt &&
+                       incoming().diff(existing()).affectedKeys().hasOnly(['title', 'body', 'tag', 'visibility', 'updatedAt']) &&
+                       isAdmin();
+
+      allow delete: if isSignedIn() && isValidId(announcementId) && isAdmin();
+    }
+  }
+}

@@ -1,0 +1,159 @@
+{
+  "entities": {
+    "UserProfile": {
+      "title": "UserProfile",
+      "description": "Authenticated user profile document isolated per UID.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string", "description": "Firebase Auth UID of the owner." },
+        "displayName": { "type": "string", "description": "Display name shown in Account tab." },
+        "email": { "type": "string", "description": "User email address (PII, owner/admin only)." },
+        "bio": { "type": "string", "description": "Optional short gamer bio." },
+        "avatarKey": { "type": "string", "description": "Selected preset avatar icon key." },
+        "createdAt": { "type": "string", "format": "date-time", "description": "Server timestamp on creation (FieldValue.serverTimestamp())." },
+        "updatedAt": { "type": "string", "format": "date-time", "description": "Server timestamp on update (FieldValue.serverTimestamp())." }
+      },
+      "required": ["userId", "displayName", "createdAt", "updatedAt"]
+    },
+    "FavoriteGame": {
+      "title": "FavoriteGame",
+      "description": "Denormalized reference to a game favorited by a user.",
+      "type": "object",
+      "properties": {
+        "gameId": { "type": "string", "description": "Document ID of the favorited game." },
+        "title": { "type": "string", "description": "Snapshot title of the game." },
+        "categoryId": { "type": "string", "description": "Category ID of the game." },
+        "artworkKey": { "type": "string", "description": "Artwork key for instant card rendering." },
+        "createdAt": { "type": "string", "format": "date-time", "description": "Server timestamp when favorited." }
+      },
+      "required": ["gameId", "title", "categoryId", "artworkKey", "createdAt"]
+    },
+    "ReadNotification": {
+      "title": "ReadNotification",
+      "description": "Tracks an announcement marked as read by a specific user.",
+      "type": "object",
+      "properties": {
+        "announcementId": { "type": "string", "description": "Document ID of the read announcement." },
+        "readAt": { "type": "string", "format": "date-time", "description": "Server timestamp when marked read." }
+      },
+      "required": ["announcementId", "readAt"]
+    },
+    "Game": {
+      "title": "Game",
+      "description": "Legitimate official game listing managed by admins.",
+      "type": "object",
+      "properties": {
+        "title": { "type": "string", "description": "Game title." },
+        "developer": { "type": "string", "description": "Official studio or publisher." },
+        "categoryId": { "type": "string", "description": "Reference ID of game category." },
+        "categoryName": { "type": "string", "description": "Display name of category." },
+        "platform": { "type": "string", "enum": ["ANDROID", "CROSS_PLATFORM"] },
+        "status": { "type": "string", "enum": ["LIVE", "UPDATED", "FEATURED", "COMING_SOON"] },
+        "featuredBadge": { "type": "string", "enum": ["HOT", "NEW", "TOP", "NONE"] },
+        "rating": { "type": "number", "description": "Average store rating from 0 to 5." },
+        "downloadsLabel": { "type": "string", "description": "Formatted install milestone label." },
+        "summary": { "type": "string", "description": "Game overview and description." },
+        "highlights": { "type": "array", "description": "Key legitimate feature bullet points." },
+        "officialUrl": { "type": "string", "description": "Official Google Play or publisher HTTPS link." },
+        "artworkKey": { "type": "string", "description": "Bundled drawable key." },
+        "accentIndex": { "type": "integer", "description": "Card border glow palette index (0..5)." },
+        "screenshotKeys": { "type": "array", "description": "Artwork keys for detail screenshots." },
+        "visibility": { "type": "string", "enum": ["PUBLIC", "DRAFT"] },
+        "createdBy": { "type": "string", "description": "Admin UID who created the listing." },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["title", "developer", "categoryId", "categoryName", "platform", "status", "featuredBadge", "rating", "downloadsLabel", "summary", "highlights", "officialUrl", "artworkKey", "accentIndex", "screenshotKeys", "visibility", "createdBy", "createdAt", "updatedAt"]
+    },
+    "Category": {
+      "title": "Category",
+      "description": "Filter category for game catalog.",
+      "type": "object",
+      "properties": {
+        "name": { "type": "string" },
+        "accentKey": { "type": "string" },
+        "sortOrder": { "type": "integer" },
+        "visibility": { "type": "string", "enum": ["PUBLIC", "HIDDEN"] },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["name", "accentKey", "sortOrder", "visibility", "createdAt", "updatedAt"]
+    },
+    "Banner": {
+      "title": "Banner",
+      "description": "Promotional slider banner managed by admins.",
+      "type": "object",
+      "properties": {
+        "title": { "type": "string" },
+        "subtitle": { "type": "string" },
+        "badgeText": { "type": "string" },
+        "ctaLabel": { "type": "string" },
+        "artworkKey": { "type": "string" },
+        "targetGameId": { "type": "string" },
+        "targetUrl": { "type": "string" },
+        "sortOrder": { "type": "integer" },
+        "visibility": { "type": "string", "enum": ["PUBLIC", "HIDDEN"] },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["title", "subtitle", "badgeText", "ctaLabel", "artworkKey", "sortOrder", "visibility", "createdAt", "updatedAt"]
+    },
+    "Announcement": {
+      "title": "Announcement",
+      "description": "In-app notification or release note managed by admins.",
+      "type": "object",
+      "properties": {
+        "title": { "type": "string" },
+        "body": { "type": "string" },
+        "tag": { "type": "string", "enum": ["UPDATE", "EVENT", "NEW_GAME", "INFO"] },
+        "visibility": { "type": "string", "enum": ["PUBLIC", "HIDDEN"] },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["title", "body", "tag", "visibility", "createdAt", "updatedAt"]
+    },
+    "AdminMarker": {
+      "title": "AdminMarker",
+      "description": "Server/console-managed admin role marker keyed by Auth UID.",
+      "type": "object",
+      "properties": {
+        "enabled": { "type": "boolean" }
+      },
+      "required": ["enabled"]
+    }
+  },
+  "firestore": {
+    "/admins/{adminUid}": {
+      "schema": { "$ref": "#/entities/AdminMarker" },
+      "description": "Trusted admin allowlist. Clients may only read their own marker."
+    },
+    "/users/{userId}": {
+      "schema": { "$ref": "#/entities/UserProfile" },
+      "description": "Private user profiles isolated by UID."
+    },
+    "/users/{userId}/favorites/{gameId}": {
+      "schema": { "$ref": "#/entities/FavoriteGame" },
+      "description": "Per-user saved favorite games."
+    },
+    "/users/{userId}/readNotifications/{announcementId}": {
+      "schema": { "$ref": "#/entities/ReadNotification" },
+      "description": "Per-user read announcement markers."
+    },
+    "/games/{gameId}": {
+      "schema": { "$ref": "#/entities/Game" },
+      "description": "Catalog of legitimate official games."
+    },
+    "/categories/{categoryId}": {
+      "schema": { "$ref": "#/entities/Category" },
+      "description": "Filterable categories for games."
+    },
+    "/banners/{bannerId}": {
+      "schema": { "$ref": "#/entities/Banner" },
+      "description": "Hero promotional slider banners."
+    },
+    "/announcements/{announcementId}": {
+      "schema": { "$ref": "#/entities/Announcement" },
+      "description": "Announcements and update notifications."
+    }
+  }
+}

@@ -1,0 +1,6 @@
+{
+  "name": "VoltHub",
+  "description": "Mobile-first gaming hub for discovering legitimate Android games, live updates, favorites, announcements, and admin catalog management powered by Firebase.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
